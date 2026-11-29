@@ -665,6 +665,14 @@ assert.match(androidSetup,/requestCallPermissions/);
 assert.match(androidSetup,/READ_PHONE_STATE/);
 assert.doesNotMatch(androidSetup,/READ_PHONE_NUMBERS|CALL_PHONE/);
 assert.match(androidTelecom,/PhoneAccount.CAPABILITY_CALL_PROVIDER/);
+assert.doesNotMatch(androidTelecom,/setUserSelectedOutgoingPhoneAccount|set-user-selected-outgoing-phone-account/,
+  "Server must never make itself the permanent default outgoing provider");
+assert.doesNotMatch(androidMain,/setUserSelectedOutgoingPhoneAccount|set-user-selected-outgoing-phone-account/,
+  "Server must never force the user away from the SIM dialer");
+assert.match(androidTests,/serverRegistersAsSystemManagedPhoneAccountAndUsesOnlyExplicitlyLinkedNumberMetadata/);
+assert.match(androidTests,/preinstalledPhoneDialerOffersServerAsAnOutgoingCallChoice/);
+assert.match(androidTests,/Just once/,
+  "the real Phone dialer flow must allow a per-call Server choice");
 assert.match(androidEngine,/ToneGenerator\(AudioManager\.STREAM_VOICE_CALL, 80\)/,
   "outgoing calls use a local voice-call ringback tone when awaiting an answer");
 assert.match(androidEngine,/TONE_SUP_RINGTONE/);
