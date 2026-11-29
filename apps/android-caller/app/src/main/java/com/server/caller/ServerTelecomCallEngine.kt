@@ -279,6 +279,7 @@ val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as Con
       lastSeq = 0
       iceServers = started.optJSONArray("ice_servers") ?: JSONArray()
       iceServerMode = started.optString("ice_server_mode", "stun-only")
+      if (BuildConfig.DEBUG) prefs.edit().putString("debug_last_ice_server_mode", iceServerMode).apply()
       recordStage("backend_call_created")
       preparePeer(iceServers)
       if (hangupRequested) {
@@ -447,6 +448,7 @@ if (ServerRecipientReachability.isFresh(availability)) {
       }
       iceServers = accepted.optJSONArray("ice_servers") ?: JSONArray()
       iceServerMode = accepted.optString("ice_server_mode", "stun-only")
+      if (BuildConfig.DEBUG) prefs.edit().putString("debug_last_ice_server_mode", iceServerMode).apply()
       connectRealtime(id)
       preparePeer(iceServers)
       connection.markConnecting()
