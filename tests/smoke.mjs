@@ -1224,8 +1224,8 @@ assert.match(androidTelecom,/setCallerDisplayName\(callerIdentity, TelecomManage
   "Android presents the locally saved contact name or caller's chosen Server display name on native incoming-call surfaces");
 assert.match(html,/show it as my caller ID/,
   "phone-number consent explains that a verified number is also used as outgoing caller ID");
-assert.match(androidTests,/Habib TNC/,
-  "Android Telecom instrumentation covers a recipient-saved contact name");
+assert.match(androidTests,/incomingCallerIdentityPrefersSavedContactThenCallerChosenServerName/,
+  "Android caller identity resolver covers recipient-saved contact precedence");
 assert.match(androidTests,/An unsaved caller must display the caller's chosen Server name/,
   "Android Telecom instrumentation covers an unsaved number fallback");
 assert.match(iosModel,/reportIncoming\(id: id, callerName: caller\)/,
