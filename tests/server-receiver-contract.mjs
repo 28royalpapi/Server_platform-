@@ -98,6 +98,11 @@ assert.ok(edge.includes('pending_count:receivers.filter((r:any)=>r.status==="pen
 assert.ok(edge.includes('attention_count:receivers.filter((r:any)=>["expired","revoked","needs_attention"].includes(r.status)).length'));
 assert.match(edge,/token_hash:await sha\(token\)/);
 assert.match(edge,/receiver\.html#token=/);
+assert.match(edge,/function webOrigin\(req:Request\)/);
+assert.match(edge,/server-onboarding-git-fea-9d3b05/);
+assert.match(edge,/productionWebOrigin="https:\/\/server-onboarding-ochre\.vercel\.app"/);
+assert.match(edge,/const url=webOrigin\(req\)\+"\/receiver\.html#token="/);
+assert.match(edge,/invitation_url:webOrigin\(req\)\+"\/guest\.html#token="/);
 assert.doesNotMatch(calls,/create_receiver_invite/);
 assert.match(page,/id="enable-receiver"/);
 assert.match(client,/invalid or has been revoked/);
