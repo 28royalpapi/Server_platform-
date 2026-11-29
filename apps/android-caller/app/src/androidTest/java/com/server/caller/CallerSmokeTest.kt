@@ -730,28 +730,28 @@ class CallerSmokeTest {
   }
 
   private fun insertDemoContact(context: Context, displayName: String, phone: String) {
-    check(context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) ==
-      android.content.pm.PackageManager.PERMISSION_GRANTED) {
-      "WRITE_CONTACTS must be granted by the instrumentation permission setup."
+    // Seed the emulator contact as the instrumentation shell user. The product
+    // app deliberately requests READ_CONTACTS only; granting WRITE_CONTACTS to
+    // the app under test would conceal an unnecessary production permission.
+    val rawResult = runShellCommand(
+      "content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:"
+    )
+    val rawId = Regex("""/([0-9]+)\\s*$""").find(rawResult.trim())?.groupValues?.get(1)
+      ?: throw AssertionError("Could not create the shell-owned test contact row: $rawResult")
+    val escapedName = displayName.replace("'", "\\'")
+    val escapedPhone = phone.replace("'", "\\'")
+    val nameResult = runShellCommand(
+      "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$rawId --bind mimetype:s:${ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE} --bind data1:s:'$escapedName'"
+    )
+    check(!nameResult.contains("Error", ignoreCase = true)) {
+      "Could not add the contact display name through the emulator shell: $nameResult"
     }
-    val operations = arrayListOf<android.content.ContentProviderOperation>()
-    val rawContact = operations.size
-    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
-      .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
-      .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
-      .build())
-    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-      .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContact)
-      .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
-      .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, displayName)
-      .build())
-    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-      .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContact)
-      .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
-      .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, phone)
-      .withValue(ContactsContract.Data.DATA2, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
-      .build())
-    context.contentResolver.applyBatch(ContactsContract.AUTHORITY, operations)
+    val phoneResult = runShellCommand(
+      "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$rawId --bind mimetype:s:${ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE} --bind data1:s:'$escapedPhone' --bind data2:i:${ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE}"
+    )
+    check(!phoneResult.contains("Error", ignoreCase = true)) {
+      "Could not add the contact phone through the emulator shell: $phoneResult"
+    }
   }
 
   private fun clickTextWithRetry(
@@ -837,7 +837,6 @@ class CallerSmokeTest {
     val permissions = buildList {
       add(Manifest.permission.RECORD_AUDIO)
       add(Manifest.permission.READ_CONTACTS)
-      if (Build.VERSION.SDK_INT >= 29) add(Manifest.permission.WRITE_CONTACTS)
       if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }
     // Grant runtime permissions through the instrumentation shell identity.
