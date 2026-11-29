@@ -422,8 +422,23 @@ jobs:
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
       - name: Confirm Linux KVM acceleration
         run: echo "Using /dev/kvm hardware acceleration for the Android emulator."
-      - name: Build caller and Android instrumentation tests
-        run: gradle -p apps/android-caller assembleDebug compileDebugAndroidTestKotlin --no-daemon --console=plain
+      - name: Build caller and Android instrumentation tests (retry transient Maven throttling)
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_ok=0
+          for attempt in 1 2 3; do
+            echo "Android 8 minimum-install build attempt $attempt/3"
+            if gradle -p apps/android-caller assembleDebug compileDebugAndroidTestKotlin --no-daemon --console=plain; then
+              build_ok=1
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Dependency resolution/build request failed; retrying after backoff."
+              sleep 20
+            fi
+          done
+          test "$build_ok" -eq 1
       - name: Run minimum-install and onboarding acceptance test
         uses: reactivecircus/android-emulator-runner@v2
         with:
