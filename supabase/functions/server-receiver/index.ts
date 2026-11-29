@@ -23,7 +23,7 @@ const previewWebOrigins=new Set([
  "https://server-onboarding-7xn6jf2ln-vivaaliyababy-collabs-projects.vercel.app"
 ]);
 function webOrigin(req:Request){
- const origin=(req.headers.get("origin")||"").trim().replace(/\\/+$/,"");
+ const origin=(req.headers.get("origin")||"").trim();
  return previewWebOrigins.has(origin)?origin:productionWebOrigin;
 }
 Deno.serve(async(req:Request)=>{
