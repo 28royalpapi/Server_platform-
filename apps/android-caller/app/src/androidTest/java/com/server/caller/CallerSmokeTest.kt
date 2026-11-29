@@ -643,14 +643,11 @@ class CallerSmokeTest {
     val handle = ServerTelecomRegistry.handle(context)
     val callId = "incoming-" + UUID.randomUUID().toString()
     val callerPhone = "+2348030000001"
-    // The caller-name test fixture is created after the one-time runtime
-    // permission grant in grantTelecomPermissions(), avoiding extra UiAutomator
-    // shell grant/revoke calls while Telecom is handling the incoming callback.
+    // Verify the server-provided caller identity through the real Telecom
+    // callback. Saved-contact precedence has its own deterministic resolver test
+    // above; this system test does not mutate the emulator's Contacts database.
     val chosenServerName = "Caller Chosen Name"
-    val expectedCallerName = if (Build.VERSION.SDK_INT >= 29) {
-      insertDemoContact(context, "Habib TNC", callerPhone)
-      "Habib TNC"
-    } else chosenServerName
+    val expectedCallerName = chosenServerName
 
     ServerTelecomRegistry.register(context)
     enablePhoneAccountWithTestShell(context, handle)
@@ -726,36 +723,6 @@ class CallerSmokeTest {
         Connection.STATE_DISCONNECTED, connection.state)
     } finally {
       ServerTelecomRegistry.markEnded(callId)
-    }
-  }
-
-  private fun insertDemoContact(context: Context, displayName: String, phone: String) {
-    // Contact creation is test-fixture setup only. Adopt the emulator shell's
-    // WRITE_CONTACTS identity for the provider transaction; the Server app
-    // itself retains READ_CONTACTS only and never requests write access.
-    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-    val operations = arrayListOf<android.content.ContentProviderOperation>()
-    val rawContact = operations.size
-    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
-      .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
-      .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
-      .build())
-    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-      .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContact)
-      .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
-      .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, displayName)
-      .build())
-    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-      .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContact)
-      .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
-      .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, phone)
-      .withValue(ContactsContract.Data.DATA2, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
-      .build())
-    try {
-      automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CONTACTS)
-      context.contentResolver.applyBatch(ContactsContract.AUTHORITY, operations)
-    } finally {
-      automation.dropShellPermissionIdentity()
     }
   }
 
