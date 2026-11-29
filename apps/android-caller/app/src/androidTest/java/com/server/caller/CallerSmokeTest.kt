@@ -736,7 +736,7 @@ class CallerSmokeTest {
     val rawResult = runShellCommand(
       "content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:"
     )
-    val rawId = Regex("""/([0-9]+)\\s*$""").find(rawResult.trim())?.groupValues?.get(1)
+    val rawId = Regex("""/([0-9]+)\s*$""").find(rawResult.trim())?.groupValues?.get(1)
       ?: throw AssertionError("Could not create the shell-owned test contact row: $rawResult")
     val escapedName = displayName.replace("'", "\\'")
     val escapedPhone = phone.replace("'", "\\'")
