@@ -590,10 +590,23 @@ jobs:
         run: bash scripts/install-android-system-image.sh 'system-images;android-${{ matrix.api-level }};google_apis;x86_64'
       - name: Confirm Linux KVM acceleration
         run: echo "Using /dev/kvm hardware acceleration for the Android emulator."
-      - name: Build caller and Android instrumentation tests
+      - name: Build caller and Android instrumentation tests (retry transient Maven throttling)
+        shell: bash
         run: |
           set -euo pipefail
-          gradle -p apps/android-caller assembleDebug compileDebugAndroidTestKotlin --no-daemon --console=plain
+          build_ok=0
+          for attempt in 1 2 3; do
+            echo "Android API ${{ matrix.api-level }} build attempt $attempt/3"
+            if gradle -p apps/android-caller assembleDebug compileDebugAndroidTestKotlin --no-daemon --console=plain; then
+              build_ok=1
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Dependency resolution failed; retrying after 30 seconds."
+              sleep 30
+            fi
+          done
+          test "$build_ok" -eq 1
       - name: Run Android API ${{ matrix.api-level }} Telecom and phone-picker acceptance tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
