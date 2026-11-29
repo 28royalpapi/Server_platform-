@@ -17,6 +17,15 @@ function validPushEndpoint(value:unknown):value is string{
   host==="web.push.apple.com"||host==="push.apple.com"||host.endsWith(".push.apple.com"));}catch{return false;}
 }
 const phoneHint=(phone:string)=>"ending in "+phone.slice(-4);
+const productionWebOrigin="https://server-onboarding-ochre.vercel.app";
+const previewWebOrigins=new Set([
+ "https://server-onboarding-git-fea-9d3b05-vivaaliyababy-collabs-projects.vercel.app",
+ "https://server-onboarding-7xn6jf2ln-vivaaliyababy-collabs-projects.vercel.app"
+]);
+function webOrigin(req:Request){
+ const origin=(req.headers.get("origin")||"").trim().replace(/\\/+$/,"");
+ return previewWebOrigins.has(origin)?origin:productionWebOrigin;
+}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return out({error:"METHOD_NOT_ALLOWED"},405);
@@ -152,7 +161,7 @@ Deno.serve(async(req:Request)=>{
     results.push({phone_e164:to,status:"failed",message:"Could not create this receiver invitation."});
     continue;
    }
-   const url="https://server-onboarding-ochre.vercel.app/receiver.html#token="+encodeURIComponent(token);
+   const url=webOrigin(req)+"/receiver.html#token="+encodeURIComponent(token);
    results.push({
     phone_e164:to,status:"invitation_created",receiver_invite_id:created.id,
     expires_at:created.expires_at,invitation_url:url,
@@ -391,7 +400,7 @@ Deno.serve(async(req:Request)=>{
     ?caller.display_name.trim():(caller?.server_id||"Server user");
    return out({
     ok:true,pending:true,call_id:call.id,caller_label:callerLabel,expires_at:expiresAt,
-    invitation_url:"https://server-onboarding-ochre.vercel.app/guest.html#token="+encodeURIComponent(token)
+    invitation_url:webOrigin(req)+"/guest.html#token="+encodeURIComponent(token)
    });
   }
   return out({ok:true,pending:false});
