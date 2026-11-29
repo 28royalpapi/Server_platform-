@@ -318,12 +318,24 @@ if (isNativeSetup && nativeSetup && stepForm) {
   let receiverPendingLinks = loadSavedReceiverLinks();
   let receiverInviteBusy = false;
 
+  const receiverInviteHosts = new Set([
+    "server-onboarding-ochre.vercel.app",
+    "server-onboarding-git-fea-9d3b05-vivaaliyababy-collabs-projects.vercel.app",
+    "server-onboarding-7xn6jf2ln-vivaaliyababy-collabs-projects.vercel.app"
+  ]);
+  function isAllowedReceiverInviteUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && receiverInviteHosts.has(url.hostname) &&
+        url.pathname === "/receiver.html" && /^#token=[0-9a-f]{64}$/.test(url.hash);
+    } catch { return false; }
+  }
   function loadSavedReceiverLinks() {
     try {
       const parsed = JSON.parse(localStorage.getItem(receiverLinksStorageKey) || "[]");
       return Array.isArray(parsed) ? parsed.filter((item) =>
         item && /^\+[1-9][0-9]{7,14}$/.test(item.phone_e164 || "") &&
-        /^https:\/\/server-onboarding-ochre\.vercel\.app\/receiver\.html#token=[0-9a-f]{64}$/.test(item.invitation_url || "")
+        isAllowedReceiverInviteUrl(item.invitation_url)
       ) : [];
     } catch { return []; }
   }
