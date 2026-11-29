@@ -730,27 +730,32 @@ class CallerSmokeTest {
   }
 
   private fun insertDemoContact(context: Context, displayName: String, phone: String) {
-    // Seed the emulator contact as the instrumentation shell user. The product
-    // app deliberately requests READ_CONTACTS only; granting WRITE_CONTACTS to
-    // the app under test would conceal an unnecessary production permission.
-    val rawResult = runShellCommand(
-      "content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:"
-    )
-    val rawId = Regex("""/([0-9]+)\s*$""").find(rawResult.trim())?.groupValues?.get(1)
-      ?: throw AssertionError("Could not create the shell-owned test contact row: $rawResult")
-    val escapedName = displayName.replace("'", "\\'")
-    val escapedPhone = phone.replace("'", "\\'")
-    val nameResult = runShellCommand(
-      "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$rawId --bind mimetype:s:${ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE} --bind data1:s:'$escapedName'"
-    )
-    check(!nameResult.contains("Error", ignoreCase = true)) {
-      "Could not add the contact display name through the emulator shell: $nameResult"
-    }
-    val phoneResult = runShellCommand(
-      "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$rawId --bind mimetype:s:${ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE} --bind data1:s:'$escapedPhone' --bind data2:i:${ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE}"
-    )
-    check(!phoneResult.contains("Error", ignoreCase = true)) {
-      "Could not add the contact phone through the emulator shell: $phoneResult"
+    // Contact creation is test-fixture setup only. Adopt the emulator shell's
+    // WRITE_CONTACTS identity for the provider transaction; the Server app
+    // itself retains READ_CONTACTS only and never requests write access.
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val operations = arrayListOf<android.content.ContentProviderOperation>()
+    val rawContact = operations.size
+    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+      .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+      .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+      .build())
+    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+      .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContact)
+      .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+      .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, displayName)
+      .build())
+    operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+      .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContact)
+      .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+      .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, phone)
+      .withValue(ContactsContract.Data.DATA2, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+      .build())
+    try {
+      automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CONTACTS)
+      context.contentResolver.applyBatch(ContactsContract.AUTHORITY, operations)
+    } finally {
+      automation.dropShellPermissionIdentity()
     }
   }
 
