@@ -16,6 +16,19 @@ function readAndroidCallStage() {
   }
 }
 
+function readAndroidIceServerMode() {
+  try {
+    const xml = execFileSync("adb", [
+      "shell", "run-as", "com.server.caller.debug",
+      "cat", "shared_prefs/server-session.xml"
+    ], { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"] });
+    const match = xml.match(/<string name="debug_last_ice_server_mode">([^<]*)<\/string>/);
+    return match ? match[1] : "";
+  } catch {
+    return "";
+  }
+}
+
 const invitationFile = process.env.SERVER_GUEST_INVITATION_FILE;
 const artifactDir = process.env.SERVER_E2E_ARTIFACT_DIR || "artifacts/server-guest-browser-e2e";
 if (!invitationFile) throw new Error("SERVER_GUEST_INVITATION_FILE is required.");
@@ -233,6 +246,15 @@ try {
       (androidStage || "not-readable") + "; browserStats=" + JSON.stringify(guestAudioStats) + ").");
   }
   process.stdout.write("SERVER_GUEST_ANDROID_AUDIO_READY_PASS: native Android independently confirmed two-way audio.\\n");
+  const androidIceMode = readAndroidIceServerMode() || "not-readable";
+  await writeFile(join(artifactDir, "android-ice-server-mode.json"), JSON.stringify({
+    mode: androidIceMode,
+    turnRelay: androidIceMode === "cloudflare-turn" || androidIceMode === "coturn-turn"
+  }, null, 2));
+  process.stdout.write("SERVER_GUEST_ANDROID_ICE_MODE=" + androidIceMode + "\n");
+  if (androidIceMode === "stun-only") {
+    process.stderr.write("WEBRTC_NETWORK_WARNING: backend supplied STUN only; some mobile carrier NATs require TURN relay for reliable phone-to-phone calls.\n");
+  }
 
   await page.locator("#leave-call").click();
   await page.waitForFunction(() =>
