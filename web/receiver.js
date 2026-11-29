@@ -29,8 +29,11 @@ offlineWakeButton?.addEventListener("click",async()=>{
   if(!saved.device_secret)throw new Error("Complete Receiver setup before pairing offline wake-up.");
   const pair=await api("native_pair",{device_secret:saved.device_secret});
   if(!pair.ok||!/^[0-9a-f]{32}$/.test(pair.pair_code||""))throw new Error("Server could not create the secure pairing code.");
-  if(offlineWakeStatus)offlineWakeStatus.textContent="Opening Server…";
-  window.location.href="serverreceiver://pair?code="+encodeURIComponent(pair.pair_code);
+  if(offlineWakeStatus)offlineWakeStatus.textContent="Opening Server. If it is not installed, Android will download the same Server app. Install it, return to this page, and tap Activate again.";
+  const pairCode=encodeURIComponent(pair.pair_code);
+  const apkUrl="https://github.com/28royalpapi/Server_platform-/releases/download/server-android-connector-preview/server-android-arm64.apk";
+  const intentUrl="intent://pair?code="+pairCode+"#Intent;scheme=serverreceiver;package=com.server.caller;S.browser_fallback_url="+encodeURIComponent(apkUrl)+";end";
+  window.location.href=intentUrl;
  }catch(e){
   if(offlineWakeStatus)offlineWakeStatus.textContent=e.message||"Could not pair offline wake-up.";
   offlineWakeButton.disabled=false;
