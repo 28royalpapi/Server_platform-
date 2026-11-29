@@ -888,7 +888,8 @@ assert.match(html,/Ask every time/,
   "website explains the Android outgoing-account preference needed by some dialers");
 assert.match(html,/id="download-android-connector"/,
   "public website provides one Android Server installation action");
-assert.ok(html.includes("releases/download/server-android-connector-preview/server-android-arm64.apk"), "the only onboarding download targets the combined Server connector preview asset");
+assert.ok(gatewayOnboarding.includes("releases/download/server-android-connector-preview/server-android-arm64.apk"), "the only onboarding download targets the combined Server connector preview asset");
+assert.match(read("web/receiver.js"),/S\.browser_fallback_url=/,"Android Receiver invitation falls back to downloading the same Server APK when the app is not installed");
 assert.match(html,/Download Server — ARM64/,"customer download is the single Server Android app; gateway service is internal to Server-owned devices");
 assert.doesNotMatch(html,/server-android-armv7\.apk|download-android-connector-armv7/,
   "onboarding does not offer a second architecture download or separate gateway installer");
