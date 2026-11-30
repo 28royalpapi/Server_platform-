@@ -23,22 +23,29 @@ adb emu gsm voice home
 adb emu gsm data off
 adb shell settings put global airplane_mode_on 0
 
-adb shell am instrument -w \
-  -e class com.server.caller.OfflineWakeReceiverSmokeTest#seedKnownServerCallerAndVerifyLocalMatch \
-  "$RUNNER"
+run_test() {
+  local method="$1"
+  local output
+  output="$(adb shell am instrument -w -e class "com.server.caller.OfflineWakeReceiverSmokeTest#${method}" "$RUNNER" 2>&1)" || {
+    printf '%s\n' "$output"
+    return 1
+  }
+  printf '%s\n' "$output"
+  grep -Fq "OK (1 test)" <<<"$output" || {
+    echo "FAIL: instrumentation method ${method} did not report OK (1 test)." >&2
+    return 1
+  }
+}
 
+run_test seedKnownServerCallerAndVerifyLocalMatch
 adb emu gsm call +2348012345678
 sleep 3
-adb shell am instrument -w \
-  -e class com.server.caller.OfflineWakeReceiverSmokeTest#gsmWakeCallProducesServerNotification \
-  "$RUNNER"
+run_test gsmWakeCallProducesServerNotification
 adb emu gsm cancel +2348012345678 || true
 
 adb emu gsm call +2348098765432
 sleep 3
-adb shell am instrument -w \
-  -e class com.server.caller.OfflineWakeReceiverSmokeTest#gsmWakeCallFromDifferentServerCallerProducesServerNotification \
-  "$RUNNER"
+run_test gsmWakeCallFromDifferentServerCallerProducesServerNotification
 adb emu gsm cancel +2348098765432 || true
 
-echo "PASS: the single Server app recognised GSM wake calls from two different opted-in callers and posted caller-specific notifications."
+echo "PASS: all three offline wake instrumentation tests passed for the single Server app."
