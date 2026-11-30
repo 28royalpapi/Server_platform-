@@ -104,6 +104,7 @@ assert.match(receiverSmoke, /gsmWakeCallFromDifferentServerCallerProducesServerN
 assert.match(workflow, /script: bash scripts\/android-gsm-emulator-smoke\.sh/);
 assert.match(gsmSmoke, /gsm call \+2348098765432/);
 assert.match(gsmSmoke, /gsmWakeCallFromDifferentServerCallerProducesServerNotification/);
+assert.match(gsmSmoke, /OK \\(1 test\\)/, "GSM workflow must fail when an instrumentation assertion does not pass");
 assert.match(page, /offline-wake-server/);
 assert.match(page, /same Server app/);
 assert.match(page, /server-android-arm64\.apk/);
