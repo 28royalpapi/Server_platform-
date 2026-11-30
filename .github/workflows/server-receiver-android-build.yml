@@ -8,6 +8,7 @@ on:
       - 'web/receiver.html'
       - 'web/receiver.js'
       - '.github/workflows/server-receiver-android-build.yml'
+      - 'scripts/android-gsm-emulator-smoke.sh'
   push:
     branches: [feat/server-receiver-persistent-enrolment]
     paths:
@@ -15,6 +16,7 @@ on:
       - 'web/receiver.html'
       - 'web/receiver.js'
       - '.github/workflows/server-receiver-android-build.yml'
+      - 'scripts/android-gsm-emulator-smoke.sh'
   workflow_dispatch:
 
 permissions:
