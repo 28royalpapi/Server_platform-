@@ -107,7 +107,8 @@ jobs:
             adb start-server
             adb devices -l
           script: |
-            set -euo pipefail
+            # The emulator action runs this script with /bin/sh, not Bash.
+            set -eu
             APP=artifacts/Server-Android-debug.apk
             TEST=apps/android-caller/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             test -s "$APP"
