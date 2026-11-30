@@ -2,7 +2,7 @@ name: Build Server native clients and emulator previews
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, android-finish]
     paths:
       - 'apps/android-caller/**'
       - 'apps/ios-caller/**'
@@ -26,7 +26,8 @@ on:
       - 'tests/**'
       - 'infra/**'
 concurrency:
-  group: server-native-${{ github.ref }}-kvm
+  # PR merge-ref runs can remain queued behind cancelled matrix jobs; isolate each code head.
+  group: server-native-${{ github.ref }}-${{ github.sha }}-kvm
   cancel-in-progress: true
 permissions:
   contents: read
@@ -421,8 +422,23 @@ jobs:
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
       - name: Confirm Linux KVM acceleration
         run: echo "Using /dev/kvm hardware acceleration for the Android emulator."
-      - name: Build caller and Android instrumentation tests
-        run: gradle -p apps/android-caller assembleDebug compileDebugAndroidTestKotlin --no-daemon --console=plain
+      - name: Build caller and Android instrumentation tests (retry transient Maven throttling)
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_ok=0
+          for attempt in 1 2 3; do
+            echo "Android 8 minimum-install build attempt $attempt/3"
+            if gradle -p apps/android-caller assembleDebug compileDebugAndroidTestKotlin --no-daemon --console=plain; then
+              build_ok=1
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Dependency resolution/build request failed; retrying after backoff."
+              sleep 20
+            fi
+          done
+          test "$build_ok" -eq 1
       - name: Run minimum-install and onboarding acceptance test
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -574,10 +590,23 @@ jobs:
         run: bash scripts/install-android-system-image.sh 'system-images;android-${{ matrix.api-level }};google_apis;x86_64'
       - name: Confirm Linux KVM acceleration
         run: echo "Using /dev/kvm hardware acceleration for the Android emulator."
-      - name: Build caller and Android instrumentation tests
+      - name: Build caller and Android instrumentation tests (retry transient Maven throttling)
+        shell: bash
         run: |
           set -euo pipefail
-          gradle -p apps/android-caller assembleDebug compileDebugAndroidTestKotlin --no-daemon --console=plain
+          build_ok=0
+          for attempt in 1 2 3; do
+            echo "Android API ${{ matrix.api-level }} build attempt $attempt/3"
+            if gradle -p apps/android-caller assembleDebug compileDebugAndroidTestKotlin --no-daemon --console=plain; then
+              build_ok=1
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Dependency resolution failed; retrying after 30 seconds."
+              sleep 30
+            fi
+          done
+          test "$build_ok" -eq 1
       - name: Run Android API ${{ matrix.api-level }} Telecom and phone-picker acceptance tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -803,10 +832,10 @@ jobs:
           if-no-files-found: warn
 
   publish-android-preview-release:
-    # Publish the single ARM64 test app after every blocking Android and guest-call
-    # acceptance job passes. The direct-install preview falls back to the runner's
-    # debug signing key until a persistent preview keystore is configured.
-    if: github.ref == 'refs/heads/android-finish'
+    # Publish only a tested ARM64 Server APK signed with the persistent preview
+    # keystore. A runner-generated debug key changes between builds and would
+    # force users to uninstall, erasing their locally saved Server identity.
+    if: github.ref == 'refs/heads/android-finish' && needs.android-build-and-emulator-smoke.outputs.preview_signing_ready == 'true'
     needs:
       - android-build-and-emulator-smoke
       - android-8-minimum-install-smoke
@@ -849,5 +878,10 @@ jobs:
           gh release delete-asset server-android-connector-preview Server-Android-Connector-preview.apk --repo "$GITHUB_REPOSITORY" --yes || true
           gh release delete-asset server-android-connector-preview app-debug.apk --repo "$GITHUB_REPOSITORY" --yes || true
           gh release delete-asset server-android-connector-preview server-android-armv7.apk --repo "$GITHUB_REPOSITORY" --yes || true
+          # Retire the obsolete second-APK preview only after the single Server APK
+          # has passed the blocking Android release gates and is published.
+          if gh release view server-offline-receiver-companion-preview --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete server-offline-receiver-companion-preview --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          fi
           echo "ANDROID_SINGLE_ARM64_CALLING_AND_SMS_GATEWAY_PUBLISHED"
 
