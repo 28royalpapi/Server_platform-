@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [migration, deliveryMigration, edge, serverCalls, guestPush, manifest, activity, screening, roster, worker, gradle, workflow, page, client, callerManifest, callerActivity, callerEngine, wakeSender] = await Promise.all([
+const [migration, deliveryMigration, edge, serverCalls, guestPush, manifest, activity, screening, roster, worker, gradle, workflow, page, client, callerManifest, callerActivity, callerEngine, wakeSender, gsmSmoke] = await Promise.all([
   readFile("supabase/migrations/20261123190000_server_receiver_native_companion.sql", "utf8"),
   readFile("supabase/migrations/20261124070000_server_receiver_offline_wake_delivery.sql", "utf8"),
   readFile("supabase/functions/server-receiver/index.ts", "utf8"),
@@ -19,7 +19,8 @@ const [migration, deliveryMigration, edge, serverCalls, guestPush, manifest, act
   readFile("apps/android-caller/app/src/main/AndroidManifest.xml", "utf8"),
   readFile("apps/android-caller/app/src/main/java/com/server/caller/MainActivity.kt", "utf8"),
   readFile("apps/android-caller/app/src/main/java/com/server/caller/ServerTelecomCallEngine.kt", "utf8"),
-  readFile("apps/android-caller/app/src/main/java/com/server/caller/ServerOfflineWakeCall.kt", "utf8")
+  readFile("apps/android-caller/app/src/main/java/com/server/caller/ServerOfflineWakeCall.kt", "utf8"),
+  readFile("scripts/android-gsm-emulator-smoke.sh", "utf8")
 ]);
 
 assert.match(migration, /server_receiver_native_pair_codes/);
@@ -100,8 +101,9 @@ const receiverSmoke = await readFile("apps/android-caller/app/src/androidTest/ja
 assert.match(receiverSmoke, /Server Caller C/);
 assert.match(receiverSmoke, /matchedOtherCaller/);
 assert.match(receiverSmoke, /gsmWakeCallFromDifferentServerCallerProducesServerNotification/);
-assert.match(workflow, /gsm call \+2348098765432/);
-assert.match(workflow, /gsmWakeCallFromDifferentServerCallerProducesServerNotification/);
+assert.match(workflow, /script: bash scripts\/android-gsm-emulator-smoke\.sh/);
+assert.match(gsmSmoke, /gsm call \+2348098765432/);
+assert.match(gsmSmoke, /gsmWakeCallFromDifferentServerCallerProducesServerNotification/);
 assert.match(page, /offline-wake-server/);
 assert.match(page, /same Server app/);
 assert.match(page, /server-android-arm64\.apk/);
